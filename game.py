@@ -8,20 +8,20 @@ info = pygame.display.Info()
 WIDTH = info.current_w
 HEIGHT = info.current_h
 game_state = "PLAYING"
-pygame.mixer.music.load("bgm.wav")
-pygame.mixer.music.play(-1)
-pygame.mixer.music.set_volume(0.5)
+
+try:
+    pygame.mixer.music.load("bgm.wav")
+    pygame.mixer.music.play(-1)
+    pygame.mixer.music.set_volume(0.5)
+except: pass
+
 selected_skills = []
-
-
 CENTER_X, CENTER_Y = WIDTH // 2, HEIGHT // 2
 TILE_SIZE = 192
-
 WHITE = (255, 255, 255)
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
+screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.FULLSCREEN)
 font = pygame.font.SysFont("Arial", 24, bold = True)
-
 
 class Entity:
     def __init__(self, x, y, image_path, hp, dmg):
@@ -30,7 +30,6 @@ class Entity:
         self.dmg = dmg
         try:
             self.image = pygame.image.load(image_path).convert_alpha()
-            # self.image = pygame.transform.scale(self.image, (80,80))
         except:
             self.image = pygame.Surface((50, 50))
             self.image.fill((255, 0, 0))
@@ -55,7 +54,7 @@ class Player(Entity):
         self.level = 1
         self.xp_to_level_up = 50
         self.armor = 0
-        self.dmg_cd = 120
+        self.dmg_cd = 60
         
     def check_level_up(self):
         global game_state, selected_skills
@@ -64,6 +63,7 @@ class Player(Entity):
             self.xp -= self.xp_to_level_up
             self.xp_to_level_up = int(self.xp_to_level_up * 1.1)
             self.hp = self.max_hp
+            
             selected_skills = random.sample(all_skills, 3)
             game_state = "LEVEL_UP"
 
@@ -81,25 +81,32 @@ class Player(Entity):
         pygame.draw.rect(surface, (0, 255, 0), (20, 30, max(0, fill_hp), 20))
         pygame.draw.rect(surface, (0, 0, 0), (20, 30, BAR_WIDTH, 20), 2)
         
-        Score_ui = font.render(f"{minutes:02}:{seconds:02}", True, WHITE )
+        try:
+            timer_text = f"{minutes:02}:{seconds:02}"
+        except:
+            "00:00"
+            
+        Score_ui = font.render(timer_text, True, WHITE )
         Score_ui_rect = Score_ui.get_rect(center=(WIDTH // 2, 20))
         screen.blit(Score_ui, Score_ui_rect)
-        
         
         hp_ui = font.render(f"HP :{int(player.hp)} / {int(player.max_hp)}", True, WHITE )
         level_ui = font.render(f"Level : {self.level}", True, WHITE )
         xp_ui = xpfont.render(f"{int(self.xp)} / {int(self.xp_to_level_up)}", True, WHITE )
+        
         screen.blit(hp_ui, (20, 0))
         screen.blit(level_ui, (20, 50))
         screen.blit(xp_ui, (WIDTH // 2, HEIGHT - 18))
-
 
     def shoot(self, target_pos):
         if self.shoot_timer <= 0:
             new_bullet = Bullet(self.pos.x, self.pos.y, target_pos, self.dmg)
             self.bullets.append(new_bullet)
-            sound_effect = pygame.mixer.Sound("laserShoot.wav")
-            sound_effect.play()
+            try:
+                sound_effect = pygame.mixer.Sound("laserShoot.wav")
+                sound_effect.play()
+            except:
+                pass
             self.shoot_timer = self.cooldown
         else:
             self.shoot_timer -= 1
@@ -118,7 +125,6 @@ class Player(Entity):
         if direction.length() > 0:
             direction = direction.normalize() * self.speed
             self.pos += direction
-
 
 try:
     tile_img = pygame.image.load("map.png").convert()
@@ -218,10 +224,10 @@ class Enemy(Entity):
         for other in other_enemies:
             if other is not self:
                 dist = self.pos.distance_to(other.pos)
-                if dist < 64: # Sesuaikan angka ini dengan lebar sprite musuhmu
+                if dist < 64:
                     push_vector = self.pos - other.pos
                     if push_vector.length() > 0:
-                        self.pos += push_vector.normalize() * 1.2 # Kekuatan dorong
+                        self.pos += push_vector.normalize() * 1.2
 
         self.rect.topleft = (self.pos.x, self.pos.y)
 
@@ -229,30 +235,23 @@ player = Player(0, 0, "PlayerSprite.png")
 clock = pygame.time.Clock()
 enemies = []
 enemy_sprites = ["EnemySprite.png", "EnemySprite2.png"]
-spawn_timer = 0
-# spawn_cooldown = 120
-TimeScore = 0
-last_print = -1
 
 
 overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 overlay.fill((0, 0, 0, 150))
 
 pause = pygame.image.load("pause_ui.png").convert_alpha()
-pause_rect = pause.get_rect()
-pause_rect.topright = (WIDTH - 20, 20)
+pause_rect = pause.get_rect(topright = (WIDTH - 20, 20))
 
 resume = pygame.image.load("resume_ui.png").convert_alpha()
-resume_rect = resume.get_rect()
-resume_rect.center = (CENTER_X, CENTER_Y)
+resume_rect = resume.get_rect(center = (CENTER_X, CENTER_Y))
 
 retry = pygame.image.load("Retry.png").convert_alpha()
-retry_rect = retry.get_rect()
-retry_rect.center = (CENTER_X, CENTER_Y)
+retry_rect = retry.get_rect(center = (CENTER_X, CENTER_Y))
 
 quit_ui = pygame.image.load("Quit.png").convert_alpha()
-quit_ui_rect = quit_ui.get_rect()
-quit_ui_rect.center = (CENTER_X, CENTER_Y + 96)
+quit_ui_rect = quit_ui.get_rect(center = (CENTER_X, CENTER_Y + 96))
+
 
 def draw_skill_menu():
     screen.blit(overlay, (0,0))
@@ -260,7 +259,7 @@ def draw_skill_menu():
     for i, skill in enumerate(selected_skills):
         rect = pygame.Rect(CENTER_X - 200, 200 + (i * 120), 400 , 100 )
         pygame.draw.rect(screen, (50, 50, 50), rect, border_radius=10)
-        pygame.draw.rect(screen, (50, 50, 50), rect, 3, border_radius=10)
+        pygame.draw.rect(screen, (200, 200, 200), rect, 2, border_radius=10)
         
         txt = font.render(f"{skill.name} (Lv.{skill.level})", True, WHITE )
         desc = font.render(f"{skill.description}", True, (200,200,200))
@@ -272,57 +271,57 @@ def draw_skill_menu():
         screen.blit(desc, (rect.x + 100, rect.y + 50))
         
 def reset_game():
-    global player, enemies, spawn_timer, TimeScore, Score, game_state
+    global player, enemies, spawn_timer, TimeScore, Score, game_state,camera_x, camera_y
     player = Player(CENTER_X, CENTER_Y, "PlayerSprite.png")
     enemies = []
     player.bullets = [] # Jangan lupa bersihin peluru lama juga
     spawn_timer = 0
     TimeScore = 0
-    Score = 360
+    Score = 0
+    camera_x,camera_y = 0, 0
     game_state = "PLAYING"
     
 running = True
 reset_game()
 while running:
-    
-    screen.fill(WHITE)
-    
-    
     mouse_pos = pygame.mouse.get_pos()
     
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+            
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE and game_state == "PLAYING":
-                game_state = "PAUSED"
-            elif game_state == "PAUSED" and event.key == pygame.K_ESCAPE:
-                game_state = "PLAYING"
+            if event.key == pygame.K_ESCAPE:
+                if game_state == "PLAYING": game_state = "PAUSED"
+                elif game_state == "PAUSED": game_state = "PLAYING"
                 
         
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            if event.button == 1:
-                if pause_rect.collidepoint(event.pos) and game_state == "PLAYING":
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if game_state == "PLAYING" and pause_rect.collidepoint(event.pos):
                     game_state = "PAUSED"
-                elif resume_rect.collidepoint(event.pos) and game_state == "PAUSED":
-                    game_state = "PLAYING"
-                elif retry_rect.collidepoint(event.pos) and game_state == "GAME_OVER" :
-                    reset_game()
-                elif quit_ui_rect.collidepoint(event.pos) and (game_state == "PAUSED" or game_state == "GAME_OVER") :
-                    running = False
+                elif game_state == "PAUSED":
+                    if resume_rect.collidepoint(event.pos): game_state = "PLAYING"
+                    elif quit_ui_rect.collidepoint(event.pos): running = False
+                
+                elif game_state == "GAME_OVER":
+                    if retry_rect.collidepoint(event.pos): reset_game()
+                    elif quit_ui_rect.collidepoint(event.pos): running = False
         
-        if game_state == "LEVEL_UP" and event.type == pygame.MOUSEBUTTONDOWN:
-            for i in range(len(selected_skills)):
-                rect = pygame.Rect(CENTER_X - 200, 200 + (i * 120), 500, 100)
-                if rect.collidepoint(mouse_pos):
-                    selected_skills[i].apply(player)
-                    game_state = "PLAYING"
+                elif game_state == "LEVEL_UP":
+                    for i in range(len(selected_skills)):
+                        rect = pygame.Rect(CENTER_X - 200, 200 + (i * 120), 500, 100)
+                        if rect.collidepoint(event.pos):
+                            selected_skills[i].apply(player)
+                            game_state = "PLAYING"
                     
     if game_state == "PLAYING":
         keys = pygame.key.get_pressed()
         player.move(keys)
         player.check_level_up()
         player.rect.topleft = (player.pos.x, player.pos.y)
+        
+        camera_x,camera_y  = player.pos.x - CENTER_X, player.pos.y - CENTER_Y
+        
         spawn_timer += 1
         TimeScore += 1
         Score = TimeScore // 60
@@ -330,19 +329,17 @@ while running:
         seconds = Score % 60
         player.dmg_cd -= 1
         
-        difficulty_scale = minutes ** 1.3
         
+        difficulty_scale = minutes ** 1.3
         current_enemy_hp = int(50 + difficulty_scale)
         current_enemy_dmg = int(5 + difficulty_scale)
         current_enemy_xp = int(20 + difficulty_scale)
-
         current_spawn_cooldown = max(30, 120 - difficulty_scale)
-        camera_x = player.pos.x - CENTER_X
-        camera_y = player.pos.y - CENTER_Y
+
         
         world_mouse_pos = (mouse_pos[0] + camera_x, mouse_pos[1] +camera_y)
         player.shoot(world_mouse_pos)
-        player.shoot_timer -= 1 // 60
+        player.shoot_timer -= 1 / 60
 
         if spawn_timer >= current_spawn_cooldown:
             angle = random.uniform(0, 360)
@@ -355,12 +352,13 @@ while running:
             new_enemy.current_enemy_xp = current_enemy_xp
             enemies.append(new_enemy)
             spawn_timer = 0
-
+            
+        
         for b in player.bullets[:]:
             b.update()
             if b.pos.distance_to(player.pos) > WIDTH :player.bullets.remove(b)
 
-            for e in enemies[:]:
+            for e in enemies:
                 if b.rect.colliderect(e.rect):
                     e.hp -= b.dmg
                     if b in player.bullets:
@@ -376,18 +374,8 @@ while running:
                 if player.dmg_cd <= 0:
                     player.hp -= max(1, e.dmg - player.armor * .6)
                     player.dmg_cd = 60
-       
-        if minutes > last_print :
-            print(f"minutes :  {minutes}")
-            print("HP" ,current_enemy_hp)
-            print("dmg", current_enemy_dmg)
-            print("xp", current_enemy_xp)
-            print("cd", current_spawn_cooldown)
-            
-            last_print = minutes
 
-    offset_tile_x = -(camera_x % TILE_SIZE)
-    offset_tile_y = -(camera_y % TILE_SIZE)
+    offset_tile_x,offset_tile_y = -(camera_x % TILE_SIZE), -(camera_y % TILE_SIZE)
   
     for x in range(-1, (WIDTH // TILE_SIZE) + 2):
         for y in range(-1, (HEIGHT // TILE_SIZE) + 2):
@@ -400,51 +388,45 @@ while running:
     player.draw(screen, camera_x, camera_y)
     player.draw_ui(screen)
 
-    if game_state == "GAME_OVER":
-        screen.blit(overlay, (0,0))
-        pygame.mixer.music.set_volume(0.2)
-        pause_font = pygame.font.SysFont("Arial", 128)
-        text_surf = pause_font.render("Game Over", True, WHITE)
-        
-        text_rect = text_surf.get_rect(center =(WIDTH // 2, HEIGHT // 2 - 96))
-        
-        ui_bg_rect = pygame.Surface((250, 64), pygame.SRCALPHA)
-        pygame.draw.rect(ui_bg_rect, (0,0,0, 100), (0, 0, 250, 64), border_radius = 10 )
-
-        screen.blit(text_surf,text_rect )
-        screen.blit(ui_bg_rect, (CENTER_X - 125,CENTER_Y - 32))
-        screen.blit(retry, retry_rect)
-        screen.blit(text_surf,text_rect )
-        screen.blit(ui_bg_rect, (CENTER_X - 125,CENTER_Y + 64))
-        screen.blit(quit_ui, quit_ui_rect)
-
-    
-    if game_state == "PLAYING":
-        screen.blit(pause, pause_rect)
-
-    if game_state == "LEVEL_UP":
-        draw_skill_menu()
-        
-    if game_state == "PAUSED":
-        screen.blit(overlay, (0,0))
-        pygame.mixer.music.set_volume(0.2)
-        pause_font = pygame.font.SysFont("Arial", 64)
-        text_surf = pause_font.render("Game Paused", True, WHITE)
-        
-        text_rect = text_surf.get_rect(center =(WIDTH // 2, HEIGHT // 2 - 128))
-        
-        ui_bg_rect = pygame.Surface((250, 64), pygame.SRCALPHA)
-        pygame.draw.rect(ui_bg_rect, (0,0,0, 100), (0, 0, 250, 64), border_radius = 10 )
-        
-        screen.blit(text_surf,text_rect )
-        screen.blit(ui_bg_rect, (CENTER_X - 125,CENTER_Y - 32))
-        screen.blit(resume, resume_rect)
-        screen.blit(ui_bg_rect, (CENTER_X - 125,CENTER_Y + 64))
-        screen.blit(quit_ui, quit_ui_rect)
-        
     if player.hp <= 0:
         player.hp = 0
         game_state = "GAME_OVER"
+
+    if game_state == "PLAYING":
+        screen.blit(pause, pause_rect)
+    elif game_state == "LEVEL_UP":
+        draw_skill_menu()
+    elif game_state in ["PAUSED","GAME_OVER"]:
+        screen.blit(overlay, (0,0))
+        pygame.mixer.music.set_volume(0.2)
+        
+        btn_bg = pygame.Surface((250, 64), pygame.SRCALPHA)
+        pygame.draw.rect(btn_bg, (0,0,0, 100), (0, 0, 250, 64), border_radius = 10 )
+    
+        if game_state == "GAME_OVER":
+       
+            msg_font = pygame.font.SysFont("Arial", 128)
+            text_surf = msg_font.render("Game Over", True, WHITE)
+            text_rect = text_surf.get_rect(center =(CENTER_X, CENTER_Y - 96))
+            screen.blit(text_surf,text_rect )
+        
+            screen.blit(btn_bg, (CENTER_X - 125,CENTER_Y - 32))
+            screen.blit(retry, retry_rect)
+            screen.blit(btn_bg, (CENTER_X - 125,CENTER_Y + 64))
+            screen.blit(quit_ui, quit_ui_rect)
+
+        else:
+            
+            msg_font = pygame.font.SysFont("Arial", 64)
+            text_surf = msg_font.render("Game Paused", True, WHITE)
+            text_rect = text_surf.get_rect(center =(CENTER_X, CENTER_Y - 128))
+            screen.blit(text_surf,text_rect )
+            
+            screen.blit(btn_bg, (CENTER_X - 125,CENTER_Y - 32))
+            screen.blit(resume, resume_rect)
+            
+            screen.blit(btn_bg, (CENTER_X - 125,CENTER_Y + 64))
+            screen.blit(quit_ui, quit_ui_rect)
 
     pygame.display.update()
     clock.tick(60)
